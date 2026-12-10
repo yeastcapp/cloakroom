@@ -11,6 +11,13 @@ You paste in "Our donor Jane Morrison (jane@x.com) gave $500." Claude only ever 
    - **Mac:** the `.dmg` file (works on Apple Silicon and Intel)
    - **Windows:** the `-setup.exe` file
 
+### Two editions
+
+- **Cloakroom** handles typed or pasted text, pasted tables and CSV files.
+- **Cloakroom Text** handles typed or pasted text only. It has no file buttons and no CSV export, and a pasted table is treated as ordinary text. Its installers are the files named `Cloakroom Text`.
+
+Both are built from the same code. They can be installed side by side and keep separate tickets and separate encryption keys.
+
 ### First launch
 
 The app isn't signed by Apple or Microsoft yet, so each system warns you once.
@@ -36,7 +43,9 @@ What it can't do: Cloakroom only catches what it recognises. Names it has never 
 ```
 npm install
 npm run dev       # run the app locally (needs Rust installed)
+npm run dev:text  # run the text-only edition
+npm run build:text  # build the text-only edition's installers
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-The interface is plain HTML, CSS and JavaScript in `src/`. Detection and masking logic is in `src/core.js`. The encrypted storage is in `src-tauri/src/lib.rs`.
+The interface is plain HTML, CSS and JavaScript in `src/`. Detection and masking logic is in `src/core.js`. `src/edition.js` says which edition is running; the text-only build copies `src/` to `dist-text/` and switches it (`tools/build-text-edition.js`). The encrypted storage is in `src-tauri/src/lib.rs`.

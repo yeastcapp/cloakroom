@@ -28,6 +28,8 @@ jobs:
           workspaces: './src-tauri -> target'
       - name: Encryption tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Detection tests
+        run: node tests/core.test.js
 
   build:
     needs: test
@@ -39,6 +41,11 @@ jobs:
             args: '--target universal-apple-darwin'   # one app for both Apple Silicon and Intel Macs
           - platform: windows-latest
             args: ''
+          # the text-only edition ("Cloakroom Text"): same code, no tables, CSV or files
+          - platform: macos-latest
+            args: '--target universal-apple-darwin --config src-tauri/tauri.text.conf.json'
+          - platform: windows-latest
+            args: '--config src-tauri/tauri.text.conf.json'
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -73,7 +80,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'Cloakroom v__VERSION__'
-          releaseBody: 'Download the .dmg for Mac or the -setup.exe for Windows. See the README for first-launch steps.'
+          releaseBody: 'Download the .dmg for Mac or the -setup.exe for Windows. Files named Cloakroom Text are the text-only edition. See the README for first-launch steps.'
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
