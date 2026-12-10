@@ -74,6 +74,14 @@ check('an older save becomes one visit', up.visits.v0 && up.visits.v0.tokens.PER
   const seen = []; const chunked = (await maskAsync(t, b, kb, null, f => seen.push(f), 7)).out;
   check('chunked mask matches the one-shot mask', once === chunked, once.slice(0, 120) + ' | ' + chunked.slice(0, 120));
   check('chunked mask reports rising progress that ends at 1', seen.length > 2 && seen[seen.length - 1] === 1 && seen.every((x, i) => !i || x >= seen[i - 1]), JSON.stringify(seen));
+
+  // The text-only edition loads the same core.js with EDITION set to 'text'.
+  const textCore = new Function('const EDITION=\'text\';\n' + code)();
+  textCore.reset();
+  const sheet = 'Name\tEmail\nJane Morrison\tjane@x.com\nBob Smith\tbob@y.org';
+  const ts = textCore.collect(sheet, { manual: [], columns: null });
+  check('text-only edition reads a pasted table as plain text', ts.table === null && ts.columns === null, JSON.stringify({ table: ts.table }));
+  check('text-only edition still finds details in it', ['jane@x.com', 'bob@y.org'].every(v => ts.findings.some(f => f.value === v && f.checked)), JSON.stringify(ts.findings.map(f => f.value)));
   console.log(failed ? `\n${failed} failed` : '\nall passed');
   process.exit(failed ? 1 : 0);
 })();

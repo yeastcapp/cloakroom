@@ -16,7 +16,6 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 use zeroize::Zeroize;
 
-const SERVICE: &str = "Cloakroom";
 const ACCOUNT: &str = "vault-key";
 const NONCE_LEN: usize = 12;
 
@@ -30,23 +29,26 @@ fn vault_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("vault.bin"))
 }
 
-fn key_entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, ACCOUNT).map_err(|e| e.to_string())
+/// The key's name in the secure store is the app's product name: "Cloakroom" for the full app,
+/// "Cloakroom Text" for the text-only edition. So the two can sit side by side, and erasing one
+/// never destroys the other's key.
+fn key_entry(app: &AppHandle) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(&app.package_info().name, ACCOUNT).map_err(|e| e.to_string())
 }
 
 /// Fetch the encryption key from the OS secure store (or memory), optionally creating a fresh one.
-fn get_key(create: bool) -> Result<Option<[u8; 32]>, String> {
+fn get_key(app: &AppHandle, create: bool) -> Result<Option<[u8; 32]>, String> {
     let mut cached = KEY.lock().map_err(|_| "the key lock failed".to_string())?;
     if let Some(key) = *cached {
         return Ok(Some(key));
     }
-    let key = fetch_key(create)?;
+    let key = fetch_key(app, create)?;
     *cached = key;
     Ok(key)
 }
 
-fn fetch_key(create: bool) -> Result<Option<[u8; 32]>, String> {
-    let entry = key_entry()?;
+fn fetch_key(app: &AppHandle, create: bool) -> Result<Option<[u8; 32]>, String> {
+    let entry = key_entry(app)?;
     match entry.get_password() {
         Ok(encoded) => {
             let bytes = B64.decode(encoded).map_err(|e| e.to_string())?;
@@ -97,7 +99,7 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
         return Ok(None);
     }
     let data = fs::read(&path).map_err(|e| e.to_string())?;
-    let Some(mut key) = get_key(false)? else {
+    let Some(mut key) = get_key(&app, false)? else {
         // The key was destroyed, so this file can never be read. Remove it.
         let _ = fs::remove_file(&path);
         return Ok(None);
@@ -109,7 +111,7 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
 
 #[tauri::command]
 fn save_state(app: AppHandle, json: String) -> Result<(), String> {
-    let mut key = get_key(true)?.ok_or("no encryption key")?;
+    let mut key = get_key(&app, true)?.ok_or("no encryption key")?;
     let out = seal(&key, json.as_bytes());
     key.zeroize();
     let out = out?;
@@ -136,7 +138,7 @@ fn wipe_state(app: AppHandle) -> Result<(), String> {
             key.zeroize();
         }
     }
-    match key_entry()?.delete_credential() {
+    match key_entry(&app)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(e.to_string()),
     }

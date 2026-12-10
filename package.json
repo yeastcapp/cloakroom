@@ -6,6 +6,8 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
+    "dev:text": "tauri dev --config src-tauri/tauri.text.conf.json",
+    "build:text": "tauri build --config src-tauri/tauri.text.conf.json",
     "test:js": "node tests/core.test.js"
   },
   "devDependencies": {

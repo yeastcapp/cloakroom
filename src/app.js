@@ -7,6 +7,20 @@ let openVisit=null,lastDisguised='',lastMasked='',source={kind:'text',name:''},p
 
 if(TAURI&&/Mac/.test(navigator.userAgent))document.documentElement.classList.add('mac');
 
+/* ---------- text-only edition: no tables, no CSV, no files in or out ---------- */
+if(TEXT_ONLY){
+  document.documentElement.classList.add('text-only');
+  // hidden rather than removed, so the shared code below can keep referring to them
+  ['file','rfile'].forEach(id=>{$(id).disabled=true;$(id).closest('label').hidden=true;});
+  ['copyCsv','saveCsv','saveR'].forEach(id=>$(id).hidden=true);
+  $('input').placeholder='Type or paste your text';
+  $('rin').placeholder='Paste Claude’s reply';
+  document.title='Cloakroom Text';
+  document.querySelector('.brand span').textContent='Cloakroom Text';
+  // a file dropped on the window would otherwise be opened by the web view
+  ['dragover','drop'].forEach(t=>addEventListener(t,e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault();}));
+}
+
 /* ---------- small helpers: modal, toast, files ---------- */
 function ask(msg,okLabel){
   return new Promise(res=>{
@@ -118,10 +132,12 @@ const csvToTsv=s=>parseCsv(s).map(r=>r.map(x=>x.replace(/[\t\r\n]+/g,' ')).join(
 const csvCell=v=>/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 const tsvToCsv=s=>s.split('\n').map(r=>r.split('\t').map(csvCell).join(',')).join('\n');
 const loadInput=(text,name)=>{closeVisit();$('input').value=/\.csv$/i.test(name)?csvToTsv(text):text;rescan();source={kind:/\.csv$/i.test(name)?'csv':'text',name};};
-$('file').onchange=e=>{const f=e.target.files[0];if(f)readFile(f,loadInput);e.target.value='';};
-dropTarget($('input'),loadInput);
+if(!TEXT_ONLY){
+  $('file').onchange=e=>{const f=e.target.files[0];if(f)readFile(f,loadInput);e.target.value='';};
+  dropTarget($('input'),loadInput);
+}
 
-function csvButtons(on){$('copyCsv').hidden=$('saveCsv').hidden=!on;}
+function csvButtons(on){if(TEXT_ONLY)return;$('copyCsv').hidden=$('saveCsv').hidden=!on;}
 const NOTE='(Note: placeholders in square brackets, like [PERSON_#] or [EMAIL_#], stand in for private details. Keep them exactly as written, brackets included, and don\'t guess what they stand for.)\n\n';
 const nextPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
 let masking=false;
@@ -198,8 +214,10 @@ $('rin').addEventListener('input',()=>{
   clearTimeout(timer);timer=setTimeout(()=>stageOut.setLeft(matchVisit($('rin').value).tickets),250);
 });
 const loadReply=(text,name)=>{$('rin').value=text;rFile={name,csv:/\.csv$/i.test(name)};$('rFileInfo').textContent=name;stageOut.setLeft(matchVisit(text).tickets);doRestore();};
-$('rfile').onchange=e=>{const f=e.target.files[0];if(f)readFile(f,loadReply);e.target.value='';};
-dropTarget($('rin'),loadReply);
+if(!TEXT_ONLY){
+  $('rfile').onchange=e=>{const f=e.target.files[0];if(f)readFile(f,loadReply);e.target.value='';};
+  dropTarget($('rin'),loadReply);
+}
 $('copyR').onclick=()=>copy('rout');
 $('saveR').onclick=()=>{
   const name=rFile?rFile.name.replace(/(\.[^.]+)?$/,m=>'-restored'+(m||'.txt')):(/\t/.test($('rout').value)?'restored.tsv':'restored.txt');

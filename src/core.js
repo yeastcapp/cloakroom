@@ -166,7 +166,9 @@ function lonelyNames(text,hit,add){
 }
 
 /* ---------- tables ---------- */
+const TEXT_ONLY=typeof EDITION!=='undefined'&&EDITION==='text';
 function parseTable(text){
+  if(TEXT_ONLY)return null; // the text-only edition reads everything as plain text, pasted tables included
   const lines=text.split(/\r?\n/).filter(l=>l.trim());
   if(lines.length<2||!lines[0].includes('\t'))return null;
   if(lines.filter(l=>l.includes('\t')).length/lines.length<0.6)return null;
